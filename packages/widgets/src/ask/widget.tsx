@@ -22,7 +22,7 @@ function Body({ models, model0, prompt0 }: { models: string[]; model0: string; p
         <svg aria-hidden viewBox="0 0 12 8" className="pointer-events-none absolute right-2.5 top-1/2 h-2 w-3 -translate-y-1/2"><path d="M1 1l5 5 5-5" fill="none" stroke="var(--bk-muted)" strokeWidth="2" /></svg>
       </div>
       <textarea aria-label="Question" rows={2} placeholder="Ask the local model…" value={prompt} onChange={(e) => setPrompt(e.target.value)}
-        className={`${ctl} min-h-16 w-full flex-1 resize-y px-2.5 py-2 text-[15px] placeholder:text-bk-muted`} />
+        className={`${ctl} min-h-16 w-full resize-y px-2.5 py-2 text-[15px] placeholder:text-bk-muted`} />
       <div className="flex items-center gap-2">
         <button type="button" className={iconBtn} aria-label={photo ? "Change photo" : "Add photo"} title={photo ? "Change photo" : "Add photo"}
           aria-pressed={photo} onClick={() => setPhoto(true)}>🖼</button>

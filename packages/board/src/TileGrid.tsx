@@ -34,7 +34,8 @@ export function pack(sizes: [number, number][], cols: number): Placed[] {
   for (let changed = true; changed;) {
     changed = false;
     out.forEach((p, k) => {
-      const b = base[k], wMax = Math.min(cols, b.w + Math.max(2, b.w / 2)), hMax = b.h + Math.max(1, b.h / 2);   // grow at most ~50%: fill small holes, never balloon
+      const b = base[k];   // grow at most ~50%: fill small holes, never balloon, and never flip a landscape or portrait tile's shape
+      const wMax = Math.min(cols, b.w + Math.max(2, b.w / 2), b.h > b.w ? p.h - 1 : Infinity), hMax = Math.min(b.h + Math.max(1, b.h / 2), b.w > b.h ? p.w - 1 : Infinity);
       if (p.w < wMax && p.x + p.w < cols && free(p.x + p.w, p.y, 1, p.h)) {   // grow right into a hole column
         const ext = p.w + 2 <= wMax && 2 <= cols - p.x - p.w && free(p.x + p.w, p.y, 2, p.h) ? 2 : 1; mark(k, { ...p, x: p.x + p.w, w: ext }); p.w += ext; changed = true; return;
       }

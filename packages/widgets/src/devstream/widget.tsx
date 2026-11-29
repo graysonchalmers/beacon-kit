@@ -19,16 +19,16 @@ export const DevStream = defineWidget({
     const st = state === "ready" && !data ? "empty" : state;
     const items = data?.items ?? [], cur = sel !== null ? items[sel] : undefined;
     const label = options.label ?? "DevStream";
-    const sub = "basis-full text-[13px] text-bk-muted";
+    const sub = "col-span-full text-[13px] text-bk-muted";
     return (
       <Frame className="!p-3" title={label} icon={options.icon ?? "image"} state={st} empty="Looking at DevStream…"
         extra={options.href ? <a href={options.href} target="_blank" rel="noopener" className="text-bk-muted underline-offset-2 hover:underline">Open</a> : undefined}
         actions={<button type="button" aria-label="Larger" aria-pressed={big} onClick={() => setBig(!big)}
           className="grid size-7 place-items-center rounded-md border border-bk-line bg-bk-bg font-semibold text-bk-fg focus-visible:outline-2 focus-visible:outline-bk-accent">+</button>}>
-        {data && <div className="flex flex-wrap items-start gap-1.5">
+        {data && <div className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] items-start gap-1.5">
           {items.map((i, k) => <button key={i.id} type="button" title={`${i.title} · ${i.folder} · ${time(i.t)}`} onClick={() => setSel(k)}
-            className="block shrink-0 cursor-zoom-in overflow-hidden rounded-md bg-bk-bg leading-none focus-visible:outline-2 focus-visible:outline-bk-accent">
-            <img src={i.thumb} alt={i.title} loading="lazy" className="block size-[84px] object-cover" /></button>)}
+            className="block min-w-0 cursor-zoom-in overflow-hidden rounded-md bg-bk-bg leading-none focus-visible:outline-2 focus-visible:outline-bk-accent">
+            <img src={i.thumb} alt={i.title} loading="lazy" className="block aspect-square w-full object-cover" /></button>)}
           {!data.ok ? <div className={sub}>DevStream's library can't be read right now{items.length ? ": showing the last pictures it had" : ""}.</div>
             : !items.length && <div className={sub}>No pictures yet.</div>}
           {items[0] && <div className={sub}>{items[0].title} · {items[0].folder} · {time(items[0].t)}</div>}

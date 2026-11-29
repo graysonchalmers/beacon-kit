@@ -82,7 +82,7 @@ export const MAP: Record<string, Map> = {
       lease: s.fleet.lease && { known: !!s.fleet.lease.known, free: s.fleet.lease.free ?? undefined, holder: s.fleet.lease.holder ?? undefined, queue: s.fleet.lease.queue ?? undefined,
         mins: typeof s.fleet.lease.age_s === "number" ? Math.round(s.fleet.lease.age_s / 60) : undefined },
       power: s.fleet.power?.ready && { ready: s.fleet.power.ready, why: s.fleet.power.why ?? undefined, idle: ["stealth"] } } },   // fleet.js: Stealth always gets the "when idle" pair (queued on the GPU lease)
-  radar: { type: "radar", size: [4, 4], options: (w) => ({ label: w.title || "Radar", zoom: Math.min(9, Math.max(5, w.style?.zoom ?? 7)) }),
+  radar: { type: "radar", size: [4, 4], options: (w) => ({ label: w.title || "Radar", zoom: Math.min(10, Math.max(4, w.style?.zoom ?? 7)) }),
     data: (_s, w, now) => radarLayers(w, now) },
   devstream: { type: "devstream", size: [6, 4], options: (w) => ({ label: w.title || "DevStream" }),
     data: (s) => s.devstream && { ok: s.devstream.ok !== false && !s.devstream.stale, items: (s.devstream.items ?? []).map((i: J) => ({ id: String(i.id), title: i.title || "", folder: i.folder || "", t: i.t,
@@ -104,21 +104,21 @@ export const MAP: Record<string, Map> = {
 const lvl = (l: unknown) => (l === "warn" ? "warn" : l === "bad" || l === "err" || l === "error" ? "bad" : "");
 const lvl3 = (l: unknown) => (lvl(l) || "ok") as "ok" | "warn" | "bad";
 
-// Radar: the old card draws public tiles straight from the browser (no voice.py route). One tile at the card's centre and zoom.
-const tile = (lat: number, lon: number, z: number) => { const n = 2 ** z, r = (lat * Math.PI) / 180;
-  return { x: Math.floor(((lon + 180) / 360) * n), y: Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n) }; };
+// Radar: the old card draws public tiles straight from the browser (no voice.py route). The widget stitches a canvas tile grid
+// from these {z}/{x}/{y} templates; rain frames every 10 min ending 6 min ago (the newest composite is often not cut yet).
 const stamp = (t: number) => new Date(t * 1000).toISOString().replace(/[-:T]/g, "").slice(0, 12);
+const IEM = "https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/", ESRI = (n: string) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${n}/MapServer/tile/{z}/{y}/{x}`;
 export function radarLayers(w: J, now: number) {
-  const [lat, lon] = Array.isArray(w.at) && w.at.length === 2 ? w.at : [41.88, -87.63], z = Math.min(9, Math.max(5, w.style?.zoom ?? 7)), { x, y } = tile(lat, lon, z);
-  const dark = !/light/i.test(w.style?.map ?? ""), shade = dark ? "Dark_Gray" : "Light_Gray", hours = Math.min(2, Math.max(1, w.style?.hours ?? 1));
-  const last = Math.floor(now / 600) * 600 - 600, frames = [];
-  for (let t = last - hours * 3600 + 600; t <= last; t += 600)
-    frames.push({ t: new Date(t * 1000).toISOString(), rain: w.style?.rain === 0 ? undefined : `https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/ridge::USCOMP-N0Q-${stamp(t)}/${z}/${x}/${y}.png` });
-  const ct = new Date((Math.floor(now / 600) * 600 - 1800) * 1000).toISOString().slice(0, 16);
-  return { base: `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${shade}_Base/MapServer/tile/${z}/${y}/${x}`,
-    labels: `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${shade}_Reference/MapServer/tile/${z}/${y}/${x}`,
-    clouds: w.style?.clouds === 0 ? undefined : `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/${ct}:00Z/GoogleMapsCompatible_Level7/${Math.min(z, 7)}/${y >> Math.max(0, z - 7)}/${x >> Math.max(0, z - 7)}.png`,
-    frames };
+  const st = w.style ?? {}, at: [number, number] = Array.isArray(w.at) && w.at.length === 2 ? [+w.at[0], +w.at[1]] : [41.88, -87.63];
+  const shade = /light/i.test(st.map ?? "") ? "Light_Gray" : "Dark_Gray", hours = Math.min(2, Math.max(1, st.hours ?? 2));
+  const last = Math.floor((now - 360) / 600) * 600, n = hours * 6 + 1, frames = [];
+  for (let k = n - 1; k >= 0; k--) { const t = last - k * 600;
+    frames.push({ t: new Date(t * 1000).toISOString(), rain: st.rain === 0 ? undefined : `${IEM}ridge::USCOMP-N0Q-${stamp(t)}/{z}/{x}/{y}.png` }); }
+  return { at, light: /light/i.test(st.map ?? ""),
+    base: st.map === "plain" ? undefined : ESRI(`${shade}_Base`), labels: st.map === "plain" ? undefined : ESRI(`${shade}_Reference`),
+    clouds: st.clouds === 0 ? undefined : `${IEM}goes_east_conus_ch13/{z}/{x}/{y}.png`, cloudsMaxZ: 6,
+    rainAlpha: (st.rain ?? 27) / 100, cloudAlpha: (st.clouds ?? 43) / 100, ramp: typeof st.ramp === "string" ? st.ramp : undefined,
+    min: ({ light: 5, rain: 20, heavy: 35 } as Record<string, number>)[st.min] ?? 5, note: st.rain === 0 ? "Clouds only" : undefined, frames };
 }
 /** iPad-style tile per kit widget: what each card needs to show its content without clipping. */
 const TILE_FOR: Record<string, "s" | "m" | "l" | "xl" | "tall" | "wide"> = { "stat-tile": "s", inbox: "l", docs: "m", favorites: "l", agenda: "l", "reply-queue": "l",
